@@ -229,6 +229,18 @@ footer.foot{max-width:1200px; margin:10px auto 40px; padding:0 22px; color:var(-
   font-size:.8rem; line-height:1.6}
 footer.foot code{font-family:var(--font-mono); background:var(--surface-2);
   padding:1px 5px; border-radius:4px}
+/* ---------- Author bar (under header) ---------- */
+.authorbar{background:var(--surface-2); border-bottom:1px solid var(--line)}
+.authorbar-inner{max-width:1200px; margin:0 auto; padding:9px 22px;
+  display:flex; gap:10px 18px; align-items:center; flex-wrap:wrap; font-size:.86rem}
+.authorbar .by{color:var(--ink)}
+.authorbar .by b{color:var(--accent)}
+.author-links{display:flex; gap:8px 16px; flex-wrap:wrap; margin-left:auto}
+.author-links a{color:var(--accent); text-decoration:none; font-weight:500;
+  display:inline-flex; align-items:center; gap:5px}
+.author-links a:hover{text-decoration:underline}
+.author-links a::before{content:""; width:5px; height:5px; border-radius:50%;
+  background:var(--accent); opacity:.5}
 .tocbar{display:flex; gap:6px; flex-wrap:wrap; padding:0 18px 14px}
 .tocbar a{font-size:.78rem; text-decoration:none; color:var(--muted);
   border:1px solid var(--line); border-radius:20px; padding:3px 10px}
@@ -249,6 +261,18 @@ footer.foot code{font-family:var(--font-mono); background:var(--surface-2);
     </div>
   </div>
 </header>
+
+<div class="authorbar">
+  <div class="authorbar-inner">
+    <span class="by">Created by <b>Yixin&nbsp;Zhang</b></span>
+    <nav class="author-links" aria-label="Author links">
+      <a href="https://yixinsarahzhang.github.io/" target="_blank" rel="noopener">Homepage</a>
+      <a href="https://scholar.google.com/citations?hl=en&amp;user=2UPHMyAAAAAJ&amp;view_op=list_works&amp;authuser=1" target="_blank" rel="noopener">Google&nbsp;Scholar</a>
+      <a href="https://www.linkedin.com/in/yixin-zhang-83866410/" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="mailto:yixin.zh@gmail.com">yixin.zh@gmail.com</a>
+    </nav>
+  </div>
+</div>
 
 <div class="wrap">
   <!-- ================= CONTROLS ================= -->

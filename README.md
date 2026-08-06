@@ -39,6 +39,15 @@ partitioning → canonical form → transitive-reduced digraph.
 
 If you use ISM Studio in a publication, please cite the paper above.
 
+## Author
+
+Created by **Yixin Zhang**.
+
+- Homepage: https://yixinsarahzhang.github.io/
+- Google Scholar: https://scholar.google.com/citations?hl=en&user=2UPHMyAAAAAJ&view_op=list_works&authuser=1
+- LinkedIn: https://www.linkedin.com/in/yixin-zhang-83866410/
+- Email: yixin.zh@gmail.com
+
 ## License
 
 Released for research and teaching use.
