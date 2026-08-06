@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISM Studio — Interpretive Structural Modeling</title>
+<style>
+/* ============================================================
+   ISM Studio — self-contained, offline-capable.
+   Reproduces the ISM pipeline (Zhang; Tuunanen et al. 2024).
+   No external requests: all styles/scripts inline.
+   ============================================================ */
+:root{
+  --paper:#EEF1F5; --surface:#FFFFFF; --surface-2:#F4F6F9;
+  --ink:#1A1F27; --muted:#5A6472; --line:#D8DEE7; --line-2:#E7ECF2;
+  --accent:#2C6E8F; --accent-strong:#1C526E; --accent-soft:rgba(44,110,143,.12);
+  --accent-ink:#10425A; --on-accent:#FFFFFF;
+  --one-bg:rgba(44,110,143,.13); --one-fg:#1C526E; --zero-fg:#AAB4C0;
+  --good:#2F7D5B; --warn:#B0761F; --crit:#B23A48;
+  --shadow:0 1px 2px rgba(20,30,45,.06),0 8px 24px rgba(20,30,45,.06);
+  --font-display:"Iowan Old Style",Georgia,"Times New Roman",serif;
+  --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+  --r:10px; --r-sm:7px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0E1217; --surface:#161B22; --surface-2:#1B212A;
+    --ink:#E7EBF0; --muted:#96A0AE; --line:#2A313C; --line-2:#222A34;
+    --accent:#5AA9CE; --accent-strong:#7FC0DE; --accent-soft:rgba(90,169,206,.15);
+    --accent-ink:#BFE0F0; --on-accent:#0E1217;
+    --one-bg:rgba(90,169,206,.20); --one-fg:#BFE0F0; --zero-fg:#4A5563;
+    --good:#57B98C; --warn:#D6A24E; --crit:#E0768A;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="light"]{
+  --paper:#EEF1F5; --surface:#FFFFFF; --surface-2:#F4F6F9;
+  --ink:#1A1F27; --muted:#5A6472; --line:#D8DEE7; --line-2:#E7ECF2;
+  --accent:#2C6E8F; --accent-strong:#1C526E; --accent-soft:rgba(44,110,143,.12);
+  --accent-ink:#10425A; --on-accent:#FFFFFF;
+  --one-bg:rgba(44,110,143,.13); --one-fg:#1C526E; --zero-fg:#AAB4C0;
+  --good:#2F7D5B; --warn:#B0761F; --crit:#B23A48;
+  --shadow:0 1px 2px rgba(20,30,45,.06),0 8px 24px rgba(20,30,45,.06);
+}
+:root[data-theme="dark"]{
+  --paper:#0E1217; --surface:#161B22; --surface-2:#1B212A;
+  --ink:#E7EBF0; --muted:#96A0AE; --line:#2A313C; --line-2:#222A34;
+  --accent:#5AA9CE; --accent-strong:#7FC0DE; --accent-soft:rgba(90,169,206,.15);
+  --accent-ink:#BFE0F0; --on-accent:#0E1217;
+  --one-bg:rgba(90,169,206,.20); --one-fg:#BFE0F0; --zero-fg:#4A5563;
+  --good:#57B98C; --warn:#D6A24E; --crit:#E0768A;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font-ui); background:var(--paper); color:var(--ink);
+  line-height:1.55; -webkit-font-smoothing:antialiased; font-size:15px;
+}
+h1,h2,h3{text-wrap:balance; margin:0}
+a{color:var(--accent); text-underline-offset:2px}
+button{font-family:inherit}
+.mono{font-family:var(--font-mono); font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--font-display); font-style:italic; color:var(--accent);
+  font-size:.82rem; letter-spacing:.02em}
+.muted{color:var(--muted)}
+
+/* ---------- Header ---------- */
+header.top{
+  border-bottom:1px solid var(--line); background:var(--surface);
+  position:sticky; top:0; z-index:20; box-shadow:var(--shadow);
+}
+.top-inner{max-width:1200px; margin:0 auto; padding:14px 22px;
+  display:flex; align-items:center; gap:16px}
+.brand{display:flex; align-items:baseline; gap:10px; min-width:0}
+.brand .mark{
+  font-family:var(--font-display); font-weight:700; font-size:1.35rem;
+  letter-spacing:-.01em; white-space:nowrap;
+}
+.brand .mark b{color:var(--accent)}
+.brand .sub{color:var(--muted); font-size:.82rem; white-space:nowrap;
+  border-left:1px solid var(--line); padding-left:10px}
+.top-actions{margin-left:auto; display:flex; gap:8px; align-items:center}
+.icon-btn{
+  border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
+  border-radius:var(--r-sm); padding:7px 11px; font-size:.82rem; cursor:pointer;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.icon-btn:hover{border-color:var(--accent); color:var(--accent)}
+
+/* ---------- Layout ---------- */
+.wrap{max-width:1200px; margin:0 auto; padding:22px; display:grid;
+  grid-template-columns:340px 1fr; gap:22px; align-items:start}
+@media (max-width:920px){.wrap{grid-template-columns:1fr}}
+
+/* ---------- Panel / cards ---------- */
+.panel{background:var(--surface); border:1px solid var(--line);
+  border-radius:var(--r); box-shadow:var(--shadow)}
+aside.controls{position:sticky; top:78px}
+@media (max-width:920px){aside.controls{position:static}}
+.pad{padding:18px}
+.stack{display:flex; flex-direction:column; gap:16px}
+.field{display:flex; flex-direction:column; gap:6px}
+label.lab{font-size:.78rem; font-weight:600; letter-spacing:.02em;
+  text-transform:uppercase; color:var(--muted)}
+.hint{font-size:.78rem; color:var(--muted); line-height:1.45}
+textarea,input[type=text],input[type=number]{
+  font-family:var(--font-mono); font-size:.86rem; color:var(--ink);
+  background:var(--surface-2); border:1px solid var(--line);
+  border-radius:var(--r-sm); padding:9px 10px; width:100%; resize:vertical;
+}
+textarea{min-height:150px; line-height:1.5; white-space:pre; overflow:auto}
+input:focus,textarea:focus{outline:2px solid var(--accent-soft);
+  border-color:var(--accent)}
+.row{display:flex; gap:10px}
+.row>*{flex:1}
+.btn{
+  border:1px solid var(--accent); background:var(--accent); color:var(--on-accent);
+  border-radius:var(--r-sm); padding:11px 14px; font-size:.92rem; font-weight:600;
+  cursor:pointer; width:100%; letter-spacing:.01em;
+}
+.btn:hover{background:var(--accent-strong); border-color:var(--accent-strong)}
+.btn.ghost{background:transparent; color:var(--accent)}
+.btn.ghost:hover{background:var(--accent-soft); color:var(--accent-strong)}
+.btn:disabled{opacity:.5; cursor:not-allowed}
+.seg{display:flex; border:1px solid var(--line); border-radius:var(--r-sm);
+  overflow:hidden}
+.seg button{flex:1; border:0; background:var(--surface-2); color:var(--muted);
+  padding:8px; font-size:.8rem; cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent-soft); color:var(--accent-strong);
+  font-weight:600}
+.file-drop{border:1.5px dashed var(--line); border-radius:var(--r-sm);
+  padding:12px; text-align:center; font-size:.82rem; color:var(--muted); cursor:pointer}
+.file-drop:hover{border-color:var(--accent); color:var(--accent)}
+.error{color:var(--crit); font-size:.82rem; white-space:pre-wrap}
+
+/* ---------- Results ---------- */
+main.results{display:flex; flex-direction:column; gap:22px; min-width:0}
+.empty{padding:60px 30px; text-align:center; color:var(--muted)}
+.empty .big{font-family:var(--font-display); font-size:1.5rem; color:var(--ink);
+  margin-bottom:8px}
+.stage{scroll-margin-top:80px}
+.stage-head{display:flex; align-items:baseline; gap:12px; padding:16px 18px 0}
+.stage-head .n{font-family:var(--font-mono); color:var(--accent); font-weight:700;
+  font-size:.9rem}
+.stage-head h2{font-size:1.12rem; letter-spacing:-.01em}
+.stage-desc{padding:2px 18px 14px; color:var(--muted); font-size:.86rem; max-width:70ch}
+.stage-body{padding:0 18px 18px; overflow-x:auto}
+
+/* summary tiles */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:12px; padding:0 18px 18px}
+.tile{background:var(--surface-2); border:1px solid var(--line-2);
+  border-radius:var(--r-sm); padding:12px 14px}
+.tile .k{font-size:.74rem; text-transform:uppercase; letter-spacing:.03em;
+  color:var(--muted)}
+.tile .v{font-family:var(--font-mono); font-size:1.5rem; font-weight:600; margin-top:2px}
+.tile .v small{font-size:.8rem; color:var(--muted); font-weight:400}
+
+/* matrix */
+table.mx{border-collapse:collapse; font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums; font-size:.82rem}
+table.mx th,table.mx td{border:1px solid var(--line-2); padding:5px 8px;
+  text-align:center; min-width:34px}
+table.mx thead th,table.mx tbody th{background:var(--surface-2); color:var(--muted);
+  font-weight:600; position:sticky}
+table.mx tbody th{text-align:right; padding-right:10px}
+table.mx td.one{background:var(--one-bg); color:var(--one-fg); font-weight:600}
+table.mx td.zero{color:var(--zero-fg)}
+table.mx td.diag{outline:1px solid var(--accent); outline-offset:-1px}
+table.mx td.hi{background:var(--accent-soft)}
+.legend{display:flex; gap:16px; flex-wrap:wrap; font-size:.78rem; color:var(--muted);
+  margin-top:10px}
+.legend span{display:inline-flex; align-items:center; gap:6px}
+.sw{width:14px; height:14px; border-radius:3px; border:1px solid var(--line)}
+
+/* partition table */
+table.part{border-collapse:collapse; font-size:.82rem; width:100%}
+table.part th,table.part td{border-bottom:1px solid var(--line-2); padding:6px 10px;
+  text-align:left; vertical-align:top}
+table.part th{color:var(--muted); font-size:.74rem; text-transform:uppercase;
+  letter-spacing:.03em; font-weight:600}
+table.part td.setcell{font-family:var(--font-mono); font-size:.8rem}
+table.part tr.toprow td{background:var(--accent-soft)}
+.iterlabel{font-family:var(--font-display); font-style:italic; color:var(--accent);
+  margin:14px 0 6px; font-size:.9rem}
+.chip{display:inline-block; font-family:var(--font-mono); font-size:.76rem;
+  padding:1px 7px; border-radius:20px; background:var(--accent-soft);
+  color:var(--accent-strong); border:1px solid var(--line); margin:2px}
+
+/* levels summary */
+.levels{display:flex; flex-direction:column; gap:8px; padding:0 18px 6px}
+.level-band{display:flex; align-items:center; gap:12px; border-radius:var(--r-sm);
+  padding:8px 12px; border:1px solid var(--line)}
+.level-band .lvl{font-family:var(--font-mono); font-weight:700; font-size:.8rem;
+  min-width:58px}
+.level-band .nodes{display:flex; flex-wrap:wrap; gap:6px}
+.level-band .role{margin-left:auto; font-size:.74rem; color:var(--muted);
+  white-space:nowrap}
+
+/* digraph */
+.graph-toolbar{display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  padding:0 18px 12px}
+.graph-toolbar .spacer{flex:1}
+#graph-holder{padding:0 10px 10px}
+svg.digraph{width:100%; height:auto; background:transparent; border-radius:var(--r-sm)}
+svg .lane{fill:var(--surface-2)}
+svg .lane.alt{fill:transparent}
+svg .lane-sep{stroke:var(--line); stroke-dasharray:4 4; stroke-width:1}
+svg .lane-label{fill:var(--muted); font-family:var(--font-mono); font-size:11px}
+svg .edge{stroke:var(--accent); stroke-width:1.6; fill:none; opacity:.72}
+svg .node-box{stroke:var(--surface); stroke-width:1.5}
+svg .node-text{fill:var(--on-accent); font-family:var(--font-ui); font-weight:600;
+  text-anchor:middle; dominant-baseline:central}
+
+/* micmac */
+svg.micmac{width:100%; max-width:520px; height:auto; display:block; margin:0 auto}
+svg.micmac .grid{stroke:var(--line-2)}
+svg.micmac .mid{stroke:var(--accent); stroke-dasharray:5 4; opacity:.6}
+svg.micmac .axis{stroke:var(--line)}
+svg.micmac .axlab{fill:var(--muted); font-family:var(--font-ui); font-size:11px}
+svg.micmac .qlab{fill:var(--muted); font-family:var(--font-display); font-style:italic;
+  font-size:12px; opacity:.8}
+svg.micmac .pt{fill:var(--accent); stroke:var(--surface); stroke-width:1.5}
+svg.micmac .ptlab{fill:var(--ink); font-family:var(--font-mono); font-size:10px}
+
+footer.foot{max-width:1200px; margin:10px auto 40px; padding:0 22px; color:var(--muted);
+  font-size:.8rem; line-height:1.6}
+footer.foot code{font-family:var(--font-mono); background:var(--surface-2);
+  padding:1px 5px; border-radius:4px}
+.tocbar{display:flex; gap:6px; flex-wrap:wrap; padding:0 18px 14px}
+.tocbar a{font-size:.78rem; text-decoration:none; color:var(--muted);
+  border:1px solid var(--line); border-radius:20px; padding:3px 10px}
+.tocbar a:hover{color:var(--accent); border-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <span class="mark">ISM&nbsp;<b>Studio</b></span>
+      <span class="sub">Interpretive Structural Modeling</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" title="Toggle light / dark">◐ Theme</button>
+      <button class="icon-btn" id="printBtn" title="Print / save as PDF">⎙ Report</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ================= CONTROLS ================= -->
+  <aside class="controls panel">
+    <div class="pad stack">
+      <div class="field">
+        <span class="eyebrow">Input</span>
+        <h2 style="font-size:1.05rem">Relationship matrix</h2>
+        <p class="hint">Paste an <b>n×n</b> matrix of counts — how many times relation
+          <span class="mono">row → column</span> appears in your coded data. Copy a
+          range straight from Excel, or type values separated by tabs, commas, or spaces.</p>
+      </div>
+
+      <div class="field">
+        <label class="lab" for="labels">Construct labels <span class="muted" style="text-transform:none;font-weight:400">(optional, comma-separated)</span></label>
+        <input type="text" id="labels" placeholder="S1, S2, S3, …" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label class="lab" for="matrix">Matrix (rows on separate lines)</label>
+        <textarea id="matrix" spellcheck="false" placeholder="115  17  0  10  …
+8    7   0  1   …
+…"></textarea>
+        <div class="file-drop" id="fileDrop">
+          ⇪ Drop a <b>.csv</b> file here, or click to choose
+          <input type="file" id="fileInput" accept=".csv,.tsv,.txt" hidden>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label class="lab" for="threshold">Threshold</label>
+          <input type="number" id="threshold" value="11" step="1">
+        </div>
+        <div class="field">
+          <label class="lab" for="thrRule">Rule</label>
+          <div class="seg" id="thrRule" role="group" aria-label="Threshold rule">
+            <button type="button" data-rule="gt" aria-pressed="true">&gt; t</button>
+            <button type="button" data-rule="ge" aria-pressed="false">&ge; t</button>
+          </div>
+        </div>
+      </div>
+      <p class="hint">A relation counts as a real link only if its frequency clears the
+        threshold. Higher threshold ⇒ sparser, more conservative model. Your Python
+        default is <span class="mono">value &gt; t</span>.</p>
+
+      <button class="btn" id="runBtn">Run ISM analysis</button>
+      <button class="btn ghost" id="exampleBtn">Load worked example (JSR 2024)</button>
+      <div class="error" id="err" hidden></div>
+    </div>
+  </aside>
+
+  <!-- ================= RESULTS ================= -->
+  <main class="results" id="results">
+    <section class="panel empty" id="emptyState">
+      <div class="big">A structural model from your coded relationships</div>
+      <p class="muted" style="max-width:52ch;margin:0 auto">
+        ISM Studio turns an n×n matrix of relationship frequencies into an
+        adjacency matrix, a reachability matrix, a level hierarchy, and a directed
+        graph — the full pipeline, entirely in your browser. Nothing you enter is
+        uploaded anywhere.</p>
+      <p class="muted" style="margin-top:18px">
+        New here? Press <b>Load worked example</b> to reproduce the 11-construct
+        model from Tuunanen et&nbsp;al. (2024).</p>
+    </section>
+  </main>
+</div>
+
+<footer class="foot">
+  <p><b>ISM Studio</b> implements the Interpretive Structural Modeling procedure as
+  used in Tuunanen, Lumivalo, Vartiainen, Zhang &amp; Myers (2024),
+  <i>Journal of Service Research</i>, 27(3), 381–396. Pipeline: threshold →
+  adjacency <code>A</code> → reachability <code>(A+I)ⁿ</code> (Boolean) → level
+  partitioning → canonical form → transitive-reduced digraph. All computation is
+  local; refresh to clear. If you use it in a publication, please cite the paper above.</p>
+</footer>
+
+<script>
+/* ================================================================
+   ISM ENGINE  — mirrors the reference Python/R implementation
+   ================================================================ */
+const ISM = (() => {
+  // Boolean matrix multiply: (M @ N > 0) -> 0/1
+  function boolMatMul(M, N){
+    const n = M.length, out = [];
+    for(let i=0;i<n;i++){
+      out[i]=[];
+      for(let j=0;j<n;j++){
+        let s=0;
+        for(let k=0;k<n;k++){ if(M[i][k] && N[k][j]){ s=1; break; } }
+        out[i][j]=s;
+      }
+    }
+    return out;
+  }
+  const eq = (A,B)=>A.every((r,i)=>r.every((v,j)=>v===B[i][j]));
+
+  function adjacency(raw, t, rule){
+    return raw.map(r=>r.map(v=>(rule==='ge'? v>=t : v>t)?1:0));
+  }
+
+  // Reachability: M0 = clip(A+I,0,1); iterate M = (M @ M0 >0) until stable.
+  function reachability(A){
+    const n=A.length;
+    const M0=A.map((r,i)=>r.map((v,j)=>(v||i===j)?1:0));
+    let M=M0.map(r=>r.slice());
+    const steps=[];
+    let iter=1;
+    while(true){
+      const Mn=boolMatMul(M,M0);
+      if(eq(Mn,M)){ steps.push({iter, converged:true, changed:0}); break; }
+      let changed=0;
+      for(let i=0;i<n;i++)for(let j=0;j<n;j++) if(Mn[i][j]!==M[i][j]) changed++;
+      steps.push({iter, converged:false, changed});
+      M=Mn; iter++;
+      if(iter>1000) break; // safety
+    }
+    return {R:M, M0, steps};
+  }
+
+  // Level partitioning within the remaining set (top level removed each round).
+  function levelPartition(R, labels){
+    const n=R.length;
+    let remaining=new Set([...Array(n).keys()]);
+    const levels=[]; const iterations=[];
+    let lv=1;
+    while(remaining.size){
+      const rem=[...remaining].sort((a,b)=>a-b);
+      const rows=[]; const tops=[];
+      for(const i of rem){
+        const rset=rem.filter(j=>R[i][j]===1);
+        const aset=rem.filter(j=>R[j][i]===1);
+        const inter=rset.filter(j=>aset.includes(j));
+        const isTop = rset.length===inter.length && rset.every(j=>inter.includes(j));
+        rows.push({i,rset,aset,inter,isTop});
+        if(isTop) tops.push(i);
+      }
+      const topNodes = tops.length? tops : rem; // safety: avoid infinite loop
+      iterations.push({level:lv, rows, tops:topNodes});
+      levels.push({level:lv, nodes:topNodes.slice().sort((a,b)=>a-b)});
+      topNodes.forEach(i=>remaining.delete(i));
+      lv++;
+      if(lv>n+2) break;
+    }
+    return {levels, iterations};
+  }
+
+  function canonicalOrder(levels){
+    const order=[];
+    levels.forEach(L=>L.nodes.forEach(i=>order.push(i)));
+    return order;
+  }
+
+  function levelMap(levels){
+    const m={};
+    levels.forEach(L=>L.nodes.forEach(i=>m[i]=L.level));
+    return m;
+  }
+
+  // Direct (transitive-reduced) edges + same-level mutual links.
+  function digraphEdges(R, levels){
+    const lm=levelMap(levels);
+    const n=R.length;
+    const directed=[]; // {from,to}
+    const mutual=[];   // {a,b} same level, both ways
+    for(let i=0;i<n;i++){
+      for(let j=0;j<n;j++){
+        if(i===j || R[i][j]===0) continue;
+        const li=lm[i], lj=lm[j];
+        if(lj<li){ // downward reach: i (lower) -> j (upper/top)
+          let transitive=false;
+          for(let k=0;k<n;k++){
+            if(k===i||k===j) continue;
+            const lk=lm[k];
+            if(lj<lk && lk<li && R[i][k]===1 && R[k][j]===1){ transitive=true; break; }
+          }
+          if(!transitive) directed.push({from:i,to:j});
+        } else if(lj===li && i<j && R[i][j]===1 && R[j][i]===1){
+          mutual.push({a:i,b:j});
+        }
+      }
+    }
+    return {directed, mutual, levelMap:lm};
+  }
+
+  // MICMAC: driving power (row sum of R) & dependence (col sum of R).
+  function micmac(R){
+    const n=R.length;
+    const drive=[], dep=[];
+    for(let i=0;i<n;i++){
+      let d=0,p=0;
+      for(let j=0;j<n;j++){ d+=R[i][j]; p+=R[j][i]; }
+      drive[i]=d; dep[i]=p;
+    }
+    return {drive, dep};
+  }
+
+  function run(raw, labels, t, rule){
+    const A=adjacency(raw,t,rule);
+    const {R,steps}=reachability(A);
+    const {levels,iterations}=levelPartition(R,labels);
+    const order=canonicalOrder(levels);
+    const edges=digraphEdges(R,levels);
+    const mm=micmac(R);
+    return {raw,A,R,steps,levels,iterations,order,edges,micmac:mm};
+  }
+
+  return {run, adjacency, reachability, levelPartition, canonicalOrder,
+          digraphEdges, micmac};
+})();
+
+/* ================================================================
+   INPUT PARSING
+   ================================================================ */
+function parseMatrix(text){
+  const lines=text.replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(l=>l.length);
+  if(!lines.length) throw new Error('The matrix is empty.');
+  const rows=lines.map(l=>l.split(/[\t,;]|\s+/).filter(s=>s.length));
+  const n=rows.length;
+  const bad=rows.findIndex(r=>r.length!==n);
+  if(bad>=0) throw new Error(
+    `The matrix must be square (n×n).\nRow ${bad+1} has ${rows[bad].length} value(s) but there are ${n} rows.`);
+  const M=rows.map((r,ri)=>r.map((v,ci)=>{
+    const x=Number(v);
+    if(!Number.isFinite(x)) throw new Error(`Non-numeric value "${v}" at row ${ri+1}, column ${ci+1}.`);
+    return x;
+  }));
+  return M;
+}
+function parseLabels(text, n){
+  const parts=(text||'').split(/[,;\t]/).map(s=>s.trim()).filter(s=>s.length);
+  if(parts.length===0) return Array.from({length:n},(_,i)=>`S${i+1}`);
+  if(parts.length!==n) throw new Error(
+    `You gave ${parts.length} label(s) but the matrix has ${n} rows. Leave labels blank to auto-name S1…S${n}.`);
+  return parts;
+}
+
+/* ================================================================
+   RENDERING
+   ================================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const el=(tag,attrs={},...kids)=>{
+  const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(attrs)){
+    if(k==='class')e.className=v; else if(k==='html')e.innerHTML=v;
+    else if(k==='text')e.textContent=v; else e.setAttribute(k,v);
+  }
+  kids.flat().forEach(k=>e.appendChild(typeof k==='string'?document.createTextNode(k):k));
+  return e;
+};
+const setNotation=(idxs,labels)=>'{'+idxs.map(i=>labels[i]).join(', ')+'}';
+
+// build a 0/1 matrix table with row/col labels, given an ordering
+function matrixTable(M, labels, order, opts={}){
+  const ord = order || labels.map((_,i)=>i);
+  const tbl=el('table',{class:'mx'});
+  const thead=el('thead'); const htr=el('tr');
+  htr.appendChild(el('th',{}, opts.corner||''));
+  ord.forEach(c=>htr.appendChild(el('th',{}, labels[c])));
+  thead.appendChild(htr); tbl.appendChild(thead);
+  const tb=el('tbody');
+  ord.forEach((r,ri)=>{
+    const tr=el('tr');
+    tr.appendChild(el('th',{}, labels[r]));
+    ord.forEach((c,ci)=>{
+      const v=M[r][c];
+      const cls=[];
+      if(opts.binary){ cls.push(v?'one':'zero'); }
+      if(opts.diag && r===c) cls.push('diag');
+      const td=el('td',{class:cls.join(' ')}, String(v));
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  tbl.appendChild(tb);
+  return tbl;
+}
+
+function stage(n, id, title, descHtml){
+  const s=el('section',{class:'panel stage', id});
+  const head=el('div',{class:'stage-head'});
+  head.appendChild(el('span',{class:'n'}, n));
+  head.appendChild(el('h2',{}, title));
+  s.appendChild(head);
+  if(descHtml) s.appendChild(el('p',{class:'stage-desc', html:descHtml}));
+  return s;
+}
+
+function render(model, labels){
+  const {raw,A,R,steps,levels,iterations,order,edges,micmac}=model;
+  const out=$('#results'); out.innerHTML='';
+
+  // ---- Table of contents ----
+  const toc=el('div',{class:'panel'});
+  const tocbar=el('div',{class:'tocbar'});
+  [['#s-summary','Summary'],['#s-adj','Adjacency'],['#s-reach','Reachability'],
+   ['#s-part','Levels'],['#s-canon','Canonical'],['#s-micmac','MICMAC'],
+   ['#s-graph','Digraph']].forEach(([h,t])=>tocbar.appendChild(el('a',{href:h},t)));
+  toc.appendChild(tocbar); out.appendChild(toc);
+
+  // ---- Summary ----
+  const nDrivers=levels.length?levels[levels.length-1].nodes.length:0;
+  const sSum=stage('◆','s-summary','Model summary',
+    `Threshold <b>${model._t}</b> (rule <span class="mono">${model._rule==='ge'?'≥':'>'} t</span>) · ${labels.length} constructs · reachability converged in ${steps.length} step${steps.length>1?'s':''}.`);
+  const tiles=el('div',{class:'tiles'});
+  const mk=(k,v,sub)=>{const t=el('div',{class:'tile'});t.appendChild(el('div',{class:'k'},k));
+    const vv=el('div',{class:'v'});vv.appendChild(document.createTextNode(String(v)));
+    if(sub)vv.appendChild(el('small',{},' '+sub));t.appendChild(vv);return t;};
+  tiles.appendChild(mk('Constructs',labels.length));
+  tiles.appendChild(mk('Hierarchy levels',levels.length));
+  tiles.appendChild(mk('Direct links',edges.directed.length+edges.mutual.length*2));
+  tiles.appendChild(mk('Key drivers',nDrivers,`in L${levels.length}`));
+  sSum.appendChild(tiles);
+  // level bands
+  const bands=el('div',{class:'levels'});
+  const ramp=levelRamp(levels.length);
+  levels.forEach((L,idx)=>{
+    const band=el('div',{class:'level-band'});
+    band.style.background=`color-mix(in srgb, ${ramp[idx]} 16%, var(--surface))`;
+    band.style.borderColor=`color-mix(in srgb, ${ramp[idx]} 45%, var(--line))`;
+    band.appendChild(el('div',{class:'lvl'},`L${L.level}`));
+    const nodes=el('div',{class:'nodes'});
+    L.nodes.forEach(i=>{const c=el('span',{class:'chip'},labels[i]);
+      c.style.background=`color-mix(in srgb, ${ramp[idx]} 22%, transparent)`;nodes.appendChild(c);});
+    band.appendChild(nodes);
+    const role = L.level===1 ? 'Top — most dependent'
+      : L.level===levels.length ? 'Bottom — key drivers' : 'Intermediate';
+    band.appendChild(el('div',{class:'role'},role));
+    bands.appendChild(band);
+  });
+  sSum.appendChild(bands);
+  sSum.appendChild(el('div',{class:'stage-body',html:''}));
+  out.appendChild(sSum);
+
+  // ---- Adjacency ----
+  const sAdj=stage('1','s-adj','Adjacency matrix',
+    `Each relationship frequency in the raw matrix becomes <b>1</b> if it clears the threshold, else <b>0</b>. Diagonal cells outlined; they inherit the raw self-count but are set to 1 during reachability regardless.`);
+  const adjBody=el('div',{class:'stage-body'});
+  adjBody.appendChild(matrixTable(A,labels,null,{binary:true,diag:true,corner:'A'}));
+  adjBody.appendChild(legend());
+  adjBody.appendChild(dlBar('Adjacency',()=>csvOf(A,labels),'adjacency'));
+  sAdj.appendChild(adjBody); out.appendChild(sAdj);
+
+  // ---- Reachability ----
+  const conv=steps[steps.length-1];
+  const sRe=stage('2','s-reach','Reachability matrix',
+    `Transitivity made explicit: if A→B and B→C then A→C. Computed as Boolean powers of <span class="mono">(A+I)</span> until stable — here <span class="mono">(A+I)<sup>${steps.length}</sup></span>.`);
+  const reBody=el('div',{class:'stage-body'});
+  reBody.appendChild(matrixTable(R,labels,null,{binary:true,diag:true,corner:'R'}));
+  const stepTxt=steps.map(s=>s.converged?`converged at step ${s.iter}`:`step ${s.iter}: ${s.changed} entries added`).join(' · ');
+  reBody.appendChild(el('p',{class:'hint',style:'margin-top:10px'},stepTxt));
+  reBody.appendChild(dlBar('Reachability',()=>csvOf(R,labels),'reachability'));
+  sRe.appendChild(reBody); out.appendChild(sRe);
+
+  // ---- Level partitioning ----
+  const sPart=stage('3','s-part','Level partitioning',
+    `For each construct: the <b>reachability set</b> (what it reaches), the <b>antecedent set</b> (what reaches it), and their intersection. A construct whose reachability set equals its intersection sits at the current top level; it is removed and the process repeats.`);
+  const partBody=el('div',{class:'stage-body'});
+  iterations.forEach(it=>{
+    partBody.appendChild(el('div',{class:'iterlabel'},`Iteration ${it.level}  →  level ${it.level}: ${setNotation(it.tops,labels)}`));
+    const tbl=el('table',{class:'part'});
+    const thead=el('thead');const tr=el('tr');
+    ['Construct','Reachability set R(i)','Antecedent set A(i)','R ∩ A','Top?'].forEach(h=>tr.appendChild(el('th',{},h)));
+    thead.appendChild(tr);tbl.appendChild(thead);
+    const tb=el('tbody');
+    it.rows.forEach(r=>{
+      const trr=el('tr',{class:r.isTop?'toprow':''});
+      trr.appendChild(el('td',{},labels[r.i]));
+      trr.appendChild(el('td',{class:'setcell'},setNotation(r.rset,labels)));
+      trr.appendChild(el('td',{class:'setcell'},setNotation(r.aset,labels)));
+      trr.appendChild(el('td',{class:'setcell'},setNotation(r.inter,labels)));
+      trr.appendChild(el('td',{},r.isTop?'✓':''));
+      tb.appendChild(trr);
+    });
+    tbl.appendChild(tb);partBody.appendChild(tbl);
+  });
+  sPart.appendChild(partBody);out.appendChild(sPart);
+
+  // ---- Canonical ----
+  const sCan=stage('4','s-canon','Canonical form',
+    `The reachability matrix reordered by level (top level first). Ones cluster in the lower triangle, exposing the layered structure that becomes the model.`);
+  const canBody=el('div',{class:'stage-body'});
+  canBody.appendChild(matrixTable(R,labels,order,{binary:true,corner:'R*'}));
+  canBody.appendChild(el('p',{class:'hint',style:'margin-top:10px'},
+    'Order: '+order.map(i=>labels[i]).join(' · ')));
+  canBody.appendChild(dlBar('Canonical',()=>csvOf(order.map(r=>order.map(c=>R[r][c])),order.map(i=>labels[i])),'canonical'));
+  sCan.appendChild(canBody);out.appendChild(sCan);
+
+  // ---- MICMAC ----
+  const sMic=stage('5','s-micmac','MICMAC — driving power vs. dependence',
+    `Cross-impact classification. <b>Driving power</b> = how many constructs each one reaches (row sum of R); <b>dependence</b> = how many reach it (column sum). Quadrants: <i>autonomous</i>, <i>dependent</i>, <i>linkage</i>, <i>independent/driver</i>.`);
+  const micBody=el('div',{class:'stage-body'});
+  micBody.appendChild(micmacSVG(micmac,labels));
+  sMic.appendChild(micBody);out.appendChild(sMic);
+
+  // ---- Digraph ----
+  const sG=stage('6','s-graph','Interpretive structural model',
+    `The hierarchy as a directed graph, transitive links removed. Levels run top (most dependent) to bottom (key drivers); arrows point upward from drivers to what they influence.`);
+  const gt=el('div',{class:'graph-toolbar'});
+  const labToggle=el('div',{class:'seg'});
+  const bShort=el('button',{'aria-pressed':'true'},'Short labels');
+  const bFull=el('button',{'aria-pressed':'false'},'Descriptions');
+  labToggle.append(bShort,bFull);
+  gt.appendChild(labToggle);
+  gt.appendChild(el('span',{class:'spacer'}));
+  const dlPng=el('button',{class:'icon-btn'},'⬇ PNG');
+  const dlSvg=el('button',{class:'icon-btn'},'⬇ SVG');
+  gt.append(dlSvg,dlPng);
+  sG.appendChild(gt);
+  const holder=el('div',{id:'graph-holder'});
+  sG.appendChild(holder);
+  out.appendChild(sG);
+
+  // description inputs (for full labels)
+  let descs = model._presetDescs ? model._presetDescs.slice() : labels.slice();
+  if(model._presetDescs) model._descsSet=true;
+  const drawGraph=(useFull)=>{
+    holder.innerHTML='';
+    holder.appendChild(digraphSVG(model,labels,useFull?descs:labels,ramp));
+  };
+  drawGraph(false);
+  bShort.onclick=()=>{bShort.setAttribute('aria-pressed','true');bFull.setAttribute('aria-pressed','false');drawGraph(false);};
+  bFull.onclick=()=>{
+    // ask for descriptions once
+    if(!model._descsSet){
+      const dlg=describeDialog(labels,descs,(vals)=>{descs=vals;model._descsSet=true;
+        bFull.setAttribute('aria-pressed','true');bShort.setAttribute('aria-pressed','false');drawGraph(true);});
+      return;
+    }
+    bFull.setAttribute('aria-pressed','true');bShort.setAttribute('aria-pressed','false');drawGraph(true);
+  };
+  dlSvg.onclick=()=>{const svg=holder.querySelector('svg');
+    downloadBlob(new Blob([svgString(svg)],{type:'image/svg+xml'}),'ism-digraph.svg');};
+  dlPng.onclick=()=>{svgToPng(holder.querySelector('svg'),'ism-digraph.png');};
+
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---- colour ramp: drivers deep → dependent light ---- */
+function levelRamp(k){
+  // level 1 (top/dependent) light → level k (drivers) deep
+  const out=[];
+  for(let i=0;i<k;i++){
+    const t = k===1?0.5 : i/(k-1); // 0 at top, 1 at bottom
+    const light = 62 - t*30;       // lightness %
+    const sat   = 34 + t*20;
+    out.push(`hsl(200 ${sat}% ${light}%)`);
+  }
+  return out;
+}
+
+/* ---- legend for binary matrices ---- */
+function legend(){
+  const l=el('div',{class:'legend'});
+  const a=el('span',{});const s1=el('span',{class:'sw'});s1.style.background='var(--one-bg)';
+  a.append(s1,document.createTextNode('1 — link present'));
+  const b=el('span',{});const s2=el('span',{class:'sw'});s2.style.borderColor='var(--accent)';
+  b.append(s2,document.createTextNode('diagonal (self)'));
+  l.append(a,b);return l;
+}
+
+/* ---- download helpers ---- */
+function csvOf(M,labels){
+  const head=['']+labels.map(esc);
+  const rows=M.map((r,i)=>[esc(labels[i]),...r.map(v=>String(v))].join(','));
+  return head.join(',')+'\n'+rows.join('\n');
+  function esc(s){s=String(s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+}
+function dlBar(name,fn,file){
+  const bar=el('div',{style:'margin-top:12px'});
+  const b=el('button',{class:'icon-btn'},'⬇ '+name+' CSV');
+  b.onclick=()=>downloadBlob(new Blob([fn()],{type:'text/csv'}),`ism-${file}.csv`);
+  bar.appendChild(b);return bar;
+}
+function downloadBlob(blob,name){
+  const u=URL.createObjectURL(blob);const a=el('a',{href:u,download:name});
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+function svgString(svg){
+  const clone=svg.cloneNode(true);
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  // inline computed colours so the export isn't theme-dependent
+  inlineColors(svg,clone);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'+clone.outerHTML;
+}
+function inlineColors(src,dst){
+  const s=src.querySelectorAll('*'),d=dst.querySelectorAll('*');
+  for(let i=0;i<s.length;i++){
+    const cs=getComputedStyle(s[i]);
+    ['fill','stroke'].forEach(p=>{
+      const v=cs.getPropertyValue(p);
+      if(v&&v!=='none'&&s[i].getAttribute(p)!=='none') d[i].setAttribute(p,v);
+    });
+    const sw=cs.getPropertyValue('stroke-width'); if(sw)d[i].setAttribute('stroke-width',sw);
+    const op=cs.getPropertyValue('opacity'); if(op&&op!=='1')d[i].setAttribute('opacity',op);
+    const fs=cs.getPropertyValue('font-size'); if(fs&&d[i].tagName==='text')d[i].setAttribute('font-size',fs);
+    const ff=cs.getPropertyValue('font-family'); if(ff&&d[i].tagName==='text')d[i].setAttribute('font-family',ff);
+  }
+  const bg=getComputedStyle(document.body).getPropertyValue('background-color');
+  dst.style.background=bg;
+}
+function svgToPng(svg,name){
+  const str=svgString(svg);
+  const vb=svg.viewBox.baseVal;
+  const scale=2;
+  const canvas=el('canvas');canvas.width=(vb.width||svg.clientWidth)*scale;
+  canvas.height=(vb.height||svg.clientHeight)*scale;
+  const ctx=canvas.getContext('2d');
+  const img=new Image();
+  const blob=new Blob([str],{type:'image/svg+xml;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  img.onload=()=>{
+    ctx.fillStyle=getComputedStyle(document.body).backgroundColor;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(b=>downloadBlob(b,name),'image/png');
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);alert('PNG export failed in this browser; use SVG.');};
+  img.src=url;
+}
+
+/* ---- description dialog (for full-label graph) ---- */
+function describeDialog(labels,current,onOk){
+  const back=el('div',{style:`position:fixed;inset:0;background:rgba(10,15,20,.55);
+    z-index:100;display:flex;align-items:center;justify-content:center;padding:20px`});
+  const card=el('div',{class:'panel',style:`max-width:520px;width:100%;max-height:80vh;
+    overflow:auto;background:var(--surface)`});
+  const pad=el('div',{class:'pad stack'});
+  pad.appendChild(el('h2',{style:'font-size:1.1rem'},'Describe each construct'));
+  pad.appendChild(el('p',{class:'hint'},'These full descriptions replace the short labels on the model. Leave blank to keep the short label.'));
+  const inputs=[];
+  labels.forEach((lb,i)=>{
+    const f=el('div',{class:'field'});
+    f.appendChild(el('label',{class:'lab'},lb));
+    const inp=el('input',{type:'text',value:current[i]===lb?'':current[i],placeholder:lb});
+    inputs.push(inp);f.appendChild(inp);pad.appendChild(f);
+  });
+  const row=el('div',{class:'row'});
+  const ok=el('button',{class:'btn'},'Apply');
+  const cancel=el('button',{class:'btn ghost'},'Cancel');
+  row.append(cancel,ok);pad.appendChild(row);card.appendChild(pad);back.appendChild(card);
+  document.body.appendChild(back);
+  ok.onclick=()=>{const vals=inputs.map((inp,i)=>inp.value.trim()||labels[i]);back.remove();onOk(vals);};
+  cancel.onclick=()=>back.remove();
+  back.onclick=e=>{if(e.target===back)back.remove();};
+}
+
+/* ================================================================
+   DIGRAPH SVG
+   ================================================================ */
+function digraphSVG(model,labels,texts,ramp){
+  const {levels,edges}=model;
+  const lm=edges.levelMap;
+  const NS='http://www.w3.org/2000/svg';
+  const maxPer=Math.max(...levels.map(L=>L.nodes.length));
+  const colW=Math.max(150,Math.min(210, 1000/maxPer));
+  const W=Math.max(680, maxPer*colW+80);
+  const rowH=132;
+  const H=levels.length*rowH+70;
+  const boxW=Math.min(150, colW-24), boxH=64;
+
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('class','digraph');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('role','img');
+
+  // marker
+  const defs=document.createElementNS(NS,'defs');
+  defs.innerHTML=`<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>`;
+  svg.appendChild(defs);
+
+  // positions
+  const pos={};
+  levels.forEach((L,li)=>{
+    const y=40+li*rowH+rowH/2-10;
+    const total=L.nodes.length;
+    L.nodes.forEach((node,ni)=>{
+      const x=W*(ni+1)/(total+1);
+      pos[node]={x,y};
+    });
+    // lane separator
+    if(li>0){
+      const sep=document.createElementNS(NS,'line');
+      sep.setAttribute('class','lane-sep');
+      sep.setAttribute('x1',10);sep.setAttribute('x2',W-10);
+      sep.setAttribute('y1',40+li*rowH);sep.setAttribute('y2',40+li*rowH);
+      svg.appendChild(sep);
+    }
+    const lab=document.createElementNS(NS,'text');
+    lab.setAttribute('class','lane-label');
+    lab.setAttribute('x',16);lab.setAttribute('y',y);
+    lab.textContent='L'+L.level;
+    svg.appendChild(lab);
+  });
+
+  const edgeAt=(from,to,curve=0)=>{
+    const p1=pos[from],p2=pos[to];
+    const x1=p1.x,y1=p1.y-boxH/2, x2=p2.x,y2=p2.y+boxH/2;
+    const path=document.createElementNS(NS,'path');
+    path.setAttribute('class','edge');
+    path.setAttribute('marker-end','url(#arrow)');
+    if(curve){
+      const mx=(x1+x2)/2+curve, my=(y1+y2)/2;
+      path.setAttribute('d',`M${x1},${y1} Q${mx},${my} ${x2},${y2}`);
+    }else{
+      path.setAttribute('d',`M${x1},${y1} L${x2},${y2}`);
+    }
+    return path;
+  };
+
+  // directed edges (drivers -> up)
+  edges.directed.forEach(e=>svg.appendChild(edgeAt(e.from,e.to)));
+  // mutual same-level links: horizontal double-headed
+  edges.mutual.forEach(m=>{
+    const p1=pos[m.a],p2=pos[m.b];
+    const path=document.createElementNS(NS,'path');
+    path.setAttribute('class','edge');
+    path.setAttribute('marker-end','url(#arrow)');
+    path.setAttribute('marker-start','url(#arrow)');
+    const x1=Math.min(p1.x,p2.x)+boxW/2, x2=Math.max(p1.x,p2.x)-boxW/2, y=p1.y;
+    path.setAttribute('d',`M${x1},${y} L${x2},${y}`);
+    svg.appendChild(path);
+  });
+
+  // nodes
+  levels.forEach((L,li)=>{
+    const color=ramp[li];
+    L.nodes.forEach(node=>{
+      const p=pos[node];
+      const g=document.createElementNS(NS,'g');
+      const rect=document.createElementNS(NS,'rect');
+      rect.setAttribute('class','node-box');
+      rect.setAttribute('x',p.x-boxW/2);rect.setAttribute('y',p.y-boxH/2);
+      rect.setAttribute('width',boxW);rect.setAttribute('height',boxH);
+      rect.setAttribute('rx',9);
+      rect.setAttribute('fill',color);
+      g.appendChild(rect);
+      const txt=document.createElementNS(NS,'text');
+      txt.setAttribute('class','node-text');
+      txt.setAttribute('x',p.x);txt.setAttribute('y',p.y);
+      const label=texts[node];
+      const lines=wrapText(label, boxW-16, 12);
+      const fs = lines.length>2?10.5:12;
+      txt.setAttribute('font-size',fs);
+      lines.forEach((ln,k)=>{
+        const ts=document.createElementNS(NS,'tspan');
+        ts.setAttribute('x',p.x);
+        ts.setAttribute('dy', k===0? -(lines.length-1)*(fs*0.58) : fs*1.16);
+        ts.textContent=ln;
+        txt.appendChild(ts);
+      });
+      g.appendChild(txt);
+      svg.appendChild(g);
+    });
+  });
+  return svg;
+}
+function wrapText(str, maxPx, fs){
+  const approx=maxPx/(fs*0.56);
+  const words=String(str).split(/\s+/);
+  const lines=[]; let cur='';
+  words.forEach(w=>{
+    if((cur+' '+w).trim().length>approx && cur){lines.push(cur);cur=w;}
+    else cur=(cur+' '+w).trim();
+  });
+  if(cur)lines.push(cur);
+  return lines.slice(0,4);
+}
+
+/* ================================================================
+   MICMAC SVG
+   ================================================================ */
+function micmacSVG(mm,labels){
+  const NS='http://www.w3.org/2000/svg';
+  const n=labels.length;
+  const S=440, pad=54;
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('class','micmac');
+  svg.setAttribute('viewBox',`0 0 ${S+pad+20} ${S+pad+30}`);
+  const x0=pad, y0=10, plot=S;
+  const maxV=n; // axes 1..n
+  const sx=v=>x0+(v-1)/(maxV-1)*plot;
+  const sy=v=>y0+plot-(v-1)/(maxV-1)*plot;
+  // grid
+  for(let v=1;v<=n;v++){
+    const gx=document.createElementNS(NS,'line');
+    gx.setAttribute('class','grid');gx.setAttribute('x1',sx(v));gx.setAttribute('x2',sx(v));
+    gx.setAttribute('y1',y0);gx.setAttribute('y2',y0+plot);svg.appendChild(gx);
+    const gy=document.createElementNS(NS,'line');
+    gy.setAttribute('class','grid');gy.setAttribute('y1',sy(v));gy.setAttribute('y2',sy(v));
+    gy.setAttribute('x1',x0);gy.setAttribute('x2',x0+plot);svg.appendChild(gy);
+  }
+  // midlines
+  const mid=(n+1)/2;
+  ['x','y'].forEach(ax=>{
+    const l=document.createElementNS(NS,'line');l.setAttribute('class','mid');
+    if(ax==='x'){l.setAttribute('x1',sx(mid));l.setAttribute('x2',sx(mid));l.setAttribute('y1',y0);l.setAttribute('y2',y0+plot);}
+    else{l.setAttribute('y1',sy(mid));l.setAttribute('y2',sy(mid));l.setAttribute('x1',x0);l.setAttribute('x2',x0+plot);}
+    svg.appendChild(l);
+  });
+  // axes
+  const ax1=document.createElementNS(NS,'line');ax1.setAttribute('class','axis');
+  ax1.setAttribute('x1',x0);ax1.setAttribute('y1',y0+plot);ax1.setAttribute('x2',x0+plot);ax1.setAttribute('y2',y0+plot);svg.appendChild(ax1);
+  const ax2=document.createElementNS(NS,'line');ax2.setAttribute('class','axis');
+  ax2.setAttribute('x1',x0);ax2.setAttribute('y1',y0);ax2.setAttribute('x2',x0);ax2.setAttribute('y2',y0+plot);svg.appendChild(ax2);
+  // quadrant labels
+  const q=(t,x,y)=>{const e=document.createElementNS(NS,'text');e.setAttribute('class','qlab');
+    e.setAttribute('x',x);e.setAttribute('y',y);e.setAttribute('text-anchor','middle');e.textContent=t;svg.appendChild(e);};
+  q('Autonomous', x0+plot*0.25, y0+plot-8);
+  q('Dependent',  x0+plot*0.75, y0+plot-8);
+  q('Independent',x0+plot*0.25, y0+16);
+  q('Linkage',    x0+plot*0.75, y0+16);
+  // axis titles
+  const xt=document.createElementNS(NS,'text');xt.setAttribute('class','axlab');
+  xt.setAttribute('x',x0+plot/2);xt.setAttribute('y',y0+plot+40);xt.setAttribute('text-anchor','middle');
+  xt.textContent='Dependence  (column sum of R)  →';svg.appendChild(xt);
+  const yt=document.createElementNS(NS,'text');yt.setAttribute('class','axlab');
+  yt.setAttribute('transform',`translate(${x0-40},${y0+plot/2}) rotate(-90)`);
+  yt.setAttribute('text-anchor','middle');yt.textContent='Driving power  (row sum of R)  →';svg.appendChild(yt);
+  // jitter overlapping points
+  const seen={};
+  labels.forEach((lb,i)=>{
+    const key=mm.dep[i]+'_'+mm.drive[i];
+    const c=(seen[key]=(seen[key]||0)+1)-1;
+    const ox=(c%3)*11-11, oy=Math.floor(c/3)*11;
+    const cx=sx(mm.dep[i])+ox, cy=sy(mm.drive[i])-oy;
+    const dot=document.createElementNS(NS,'circle');dot.setAttribute('class','pt');
+    dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);dot.setAttribute('r',6);
+    const tt=document.createElementNS(NS,'title');tt.textContent=`${lb}: drive ${mm.drive[i]}, dependence ${mm.dep[i]}`;
+    dot.appendChild(tt);svg.appendChild(dot);
+    const t=document.createElementNS(NS,'text');t.setAttribute('class','ptlab');
+    t.setAttribute('x',cx+9);t.setAttribute('y',cy+3);t.textContent=lb;svg.appendChild(t);
+  });
+  return svg;
+}
+
+/* ================================================================
+   WIRING
+   ================================================================ */
+const EXAMPLE={
+  labels:['S1','S2','S3','S4','S5','S6','S7','S8','S9','S10','S11'],
+  desc:['Social nature of use','Construction of identities','Context of use',
+    'Participation in service production','Service experience','Utilitarian values',
+    'Hedonic values','Decision making and support','Reliability and credibility',
+    'Customer orientation','Access to information'],
+  matrix:`115 17 0 10 3 16 85 1 16 2 10
+8 7 0 1 0 4 12 0 16 3 0
+1 0 0 8 0 23 23 5 8 5 1
+11 4 0 33 5 29 103 0 6 2 2
+2 0 0 0 7 17 17 4 0 16 0
+11 8 0 8 0 52 66 5 9 3 5
+9 3 0 0 1 16 96 0 1 0 0
+0 0 0 6 1 52 9 22 11 5 1
+8 2 0 3 1 5 33 0 14 4 10
+0 0 0 10 1 23 3 12 7 21 0
+11 4 0 47 4 90 66 23 18 23 21`,
+  threshold:11
+};
+
+let curRule='gt';
+let presetDescs=null; // full construct descriptions, set when the example is loaded
+function showError(msg){const e=$('#err');e.hidden=false;e.textContent=msg;}
+function clearError(){const e=$('#err');e.hidden=true;e.textContent='';}
+
+function doRun(){
+  clearError();
+  try{
+    const raw=parseMatrix($('#matrix').value);
+    if(raw.length<2) throw new Error('Enter at least 2 constructs (a 2×2 matrix or larger).');
+    const labels=parseLabels($('#labels').value, raw.length);
+    const t=Number($('#threshold').value);
+    if(!Number.isFinite(t)) throw new Error('Threshold must be a number.');
+    const model=ISM.run(raw,labels,t,curRule);
+    model._t=t; model._rule=curRule;
+    model._presetDescs=(presetDescs && presetDescs.length===labels.length)?presetDescs:null;
+    render(model,labels);
+  }catch(err){
+    showError(err.message||String(err));
+    $('#emptyState')&&($('#emptyState').hidden=false);
+  }
+}
+
+$('#runBtn').onclick=()=>{presetDescs=null; doRun();};
+$('#exampleBtn').onclick=()=>{
+  $('#labels').value=EXAMPLE.labels.join(', ');
+  $('#matrix').value=EXAMPLE.matrix;
+  $('#threshold').value=EXAMPLE.threshold;
+  presetDescs=EXAMPLE.desc.slice(); // prefill the "Descriptions" graph view
+  doRun();
+};
+
+// threshold rule segmented control
+$('#thrRule').querySelectorAll('button').forEach(b=>{
+  b.onclick=()=>{
+    curRule=b.dataset.rule;
+    $('#thrRule').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', x===b?'true':'false'));
+  };
+});
+
+// file input
+const fileDrop=$('#fileDrop'), fileInput=$('#fileInput');
+fileDrop.onclick=()=>fileInput.click();
+fileInput.onchange=e=>{const f=e.target.files[0];if(f)readFile(f);};
+fileDrop.addEventListener('dragover',e=>{e.preventDefault();fileDrop.style.borderColor='var(--accent)';});
+fileDrop.addEventListener('dragleave',()=>fileDrop.style.borderColor='');
+fileDrop.addEventListener('drop',e=>{e.preventDefault();fileDrop.style.borderColor='';
+  const f=e.dataTransfer.files[0];if(f)readFile(f);});
+function readFile(f){
+  const r=new FileReader();
+  r.onload=()=>{
+    let txt=r.result;
+    // if first row/col look like labels, try to detect
+    $('#matrix').value=txt.trim();
+    // try to auto-fill labels from a header row that is non-numeric
+    const rows=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+    if(rows.length){
+      const first=rows[0].split(/[\t,;]/).map(s=>s.trim());
+      const nonNum=first.filter(s=>s&&!Number.isFinite(Number(s)));
+      if(nonNum.length>Math.max(1,first.length/2)){
+        // header row present; strip it and the leading label column if any
+        const hdr=first.filter(s=>s!=='' && isNaN(Number(s)));
+        const body=rows.slice(1).map(l=>{
+          const cells=l.split(/[\t,;]/);
+          // drop leading non-numeric label cell
+          if(cells.length>hdr.length) cells.shift();
+          return cells.join(' ');
+        });
+        $('#labels').value=hdr.join(', ');
+        $('#matrix').value=body.join('\n');
+      }
+    }
+  };
+  r.readAsText(f);
+}
+
+// theme toggle
+const themeBtn=$('#themeBtn');
+function applyTheme(t){document.documentElement.setAttribute('data-theme',t);}
+themeBtn.onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme')
+    || (matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+  applyTheme(cur==='dark'?'light':'dark');
+};
+$('#printBtn').onclick=()=>window.print();
+</script>
+</body>
+</html>
